@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
     data_dir: str = str(ROOT / "data")
     seed_on_start: bool = True
-    internal_mcp_url: str = "http://127.0.0.1:8000/mcp"
+    port: int = 8000
+    internal_mcp_url: str = ""  # default: http://127.0.0.1:$PORT/mcp (Genie calls its own MCP endpoint)
 
     # ETA model: eta = prep + haversine_km / speed * 60 + buffer.
     # Calibrated so ~1/3 of dishes arrive within 30 min for a user at a city centroid.

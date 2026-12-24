@@ -51,3 +51,30 @@ def find_dish(db: Any) -> Any:
         assert d, f"no dish for {q}"
         return d
     return _f
+
+
+import socket  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+
+import uvicorn  # noqa: E402
+
+from app.config import get_settings  # noqa: E402
+from app.main import create_app  # noqa: E402
+
+
+@pytest.fixture(scope="session")
+def server(_seeded: Any) -> Any:
+    """Real HTTP server (uvicorn in a thread) so MCP/Genie tests use the genuine transport."""
+    sock = socket.socket(); sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]; sock.close()
+    srv = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="warning"))
+    t = threading.Thread(target=srv.run, daemon=True)
+    t.start()
+    for _ in range(100):
+        if srv.started:
+            break
+        time.sleep(0.1)
+    get_settings().internal_mcp_url = f"http://127.0.0.1:{port}/mcp"
+    yield f"http://127.0.0.1:{port}"
+    srv.should_exit = True
+    t.join(5)

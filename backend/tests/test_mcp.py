@@ -17,21 +17,6 @@ from app.main import create_app
 REQUIRED = {"search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order", "track_order", "cancel_order"}
 
 
-@pytest.fixture(scope="module")
-def server(_seeded: Any) -> Any:
-    s = socket.socket(); s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]; s.close()
-    srv = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, log_level="warning"))
-    t = threading.Thread(target=srv.run, daemon=True)
-    t.start()
-    for _ in range(100):
-        if srv.started:
-            break
-        time.sleep(0.1)
-    yield f"http://127.0.0.1:{port}"
-    srv.should_exit = True
-    t.join(5)
-
-
 async def mint(base: str, **body: Any) -> str:
     async with httpx.AsyncClient() as c:
         r = await c.post(f"{base}/api/eval/token", json={"city": "Bengaluru", **body})
