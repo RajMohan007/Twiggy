@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from pymongo import ReplaceOne
+
 from app.config import get_settings
 from app.db import ensure_indexes, get_db
 from app.services.sanitize import sanitize_description, sanitize_short_text
@@ -39,9 +41,12 @@ async def seed(db: Any = None, force: bool = False) -> dict[str, int]:
     if not force and await db.restaurants.count_documents({}) >= 120 and await db.dishes.count_documents({}) >= 3000:
         return {"restaurants": 0, "dishes": 0}
     rs, ds = prepare_restaurants(_load("restaurants.json")), prepare_dishes(_load("dishes.json"))
-    for coll, docs in ((db.restaurants, rs), (db.dishes, ds)):
-        for d in docs:  # upsert keeps ids stable and the script re-runnable
-            await coll.replace_one({"_id": d["_id"]}, d, upsert=True)
+    for coll, docs in ((db.restaurants, rs), (db.dishes, ds)):  # upserts keep ids stable and the script re-runnable
+        if get_settings().mongo_url.startswith("mongomock"):  # mongomock lacks newer pymongo bulk-op kwargs
+            for d in docs:
+                await coll.replace_one({"_id": d["_id"]}, d, upsert=True)
+        else:
+            await coll.bulk_write([ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs], ordered=False)
     return {"restaurants": len(rs), "dishes": len(ds)}
 
 

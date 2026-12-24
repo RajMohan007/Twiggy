@@ -1,0 +1,15 @@
+# Render blueprint for the backend (UNTESTED here: no Render account / Docker in the build sandbox).
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - { key: MONGO_URL, sync: false }          # MongoDB Atlas connection string
+      - { key: JWT_SECRET, generateValue: true }
+      - { key: LLM_API_KEY, sync: false }
+      - { key: LLM_BASE_URL, value: "https://generativelanguage.googleapis.com/v1beta/openai" }
+      - { key: LLM_MODEL, value: "gemini-2.0-flash" }
+      - { key: CORS_ORIGINS, sync: false }       # your Vercel URL

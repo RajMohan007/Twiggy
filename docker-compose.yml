@@ -1,0 +1,20 @@
+services:
+  mongo:
+    image: mongo:7
+    volumes: [mongo-data:/data/db]
+    ports: ["27017:27017"]
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    env_file: [.env]
+    environment:
+      MONGO_URL: mongodb://mongo:27017
+      CORS_ORIGINS: http://localhost:5173,http://localhost:3000
+      INTERNAL_MCP_URL: http://127.0.0.1:8000/mcp
+    depends_on: [mongo]
+    ports: ["8000:8000"]
+  frontend:
+    build: { context: ., dockerfile: frontend/Dockerfile, args: { VITE_API_URL: "http://localhost:8000" } }
+    depends_on: [backend]
+    ports: ["3000:80"]
+volumes:
+  mongo-data:
