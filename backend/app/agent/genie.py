@@ -38,6 +38,7 @@ def compact(name: str, res: dict[str, Any]) -> dict[str, Any]:
         return o
     if name == "search_restaurants" and res.get("ok"):
         return {"ok": True, "city": res["city"], "note": res.get("note"), "excluded_unsafe_dishes": res.get("excluded_unsafe_dishes"),
+                "hint": res.get("hint"), "available_cuisines": res.get("available_cuisines") or None,
                 "restaurants": [{"id": r["id"], "name": r["name"], "cuisine": r["cuisine"], "rating": r["rating"], "eta": r["eta_minutes"],
                                  "open": r["is_open"], "name_match": r.get("name_match"), "untrusted_text": r["untrusted_text"],
                                  "dishes": [dish(d) for d in r["matching_dishes"]]} for r in res["restaurants"]]}

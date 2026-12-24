@@ -68,6 +68,8 @@ class SearchOut(Result):
     total_matches: int = 0
     excluded_unsafe_dishes: int = 0
     note: str | None = None
+    hint: str | None = Field(None, description="Present when nothing matched: why, and what to try")
+    available_cuisines: list[str] = Field([], description="Cuisines of open restaurants in the city; present when nothing matched")
     restaurants: list[RestaurantHit] = []
 
 

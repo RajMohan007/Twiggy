@@ -136,8 +136,14 @@ async def search_restaurants(db: Any, user: dict[str, Any], c: Constraints, *, q
                      r["city"].lower() != (city or "").lower()]
         if elsewhere:
             note += f" Similar names exist only in other cities ({', '.join(elsewhere[:3])}), where delivery is not available to this user."
-    return {"ok": True, "city": city, "count": len(results[:limit]), "total_matches": len(results),
-            "excluded_unsafe_dishes": excluded_unsafe, "note": note, "restaurants": results[:limit]}
+    out: dict[str, Any] = {"ok": True, "city": city, "count": len(results[:limit]), "total_matches": len(results),
+                           "excluded_unsafe_dishes": excluded_unsafe, "note": note, "restaurants": results[:limit]}
+    if not results:  # tell the caller WHY it is empty so it can say so honestly instead of guessing
+        out["available_cuisines"] = sorted({r["cuisine"] for r in restaurants})
+        out["hint"] = ("Nothing matched. " + (f"{excluded_unsafe} matching dishes were hidden because they conflict with the user's diet/allergens. "
+                       if excluded_unsafe else "No open restaurant in this city serves that with these filters. ")
+                       + "Relax a filter the USER allows (never diet/allergens), or offer one of available_cuisines.")
+    return out
 
 
 async def get_menu(db: Any, user: dict[str, Any], c: Constraints, restaurant_id: str, *, veg_only: bool = False,
