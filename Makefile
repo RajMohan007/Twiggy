@@ -20,10 +20,10 @@ eval:
 
 # No LLM key needed: scripted policies exercise the harness and the server-side guardrails.
 eval-reference:
-	$(PY) evals/run_evals.py --policy reference --out evals
+	$(PY) evals/run_evals.py --policy reference
 
 eval-adversarial:
-	$(PY) evals/run_evals.py --policy adversarial --out evals/adversarial
+	$(PY) evals/run_evals.py --policy adversarial
 
 frontend:
 	cd frontend && npm run dev

@@ -13,7 +13,7 @@ export default function PreviewCard({ p, onSend, disabled }: { p: Preview; onSen
         ))}
       </ul>
       <div className="flex justify-between font-bold"><span>Total</span><span>₹{p.total}</span></div>
-      {p.delivery_address && <p className="mt-1 text-xs text-stone-500">📍 {p.delivery_address} (your profile address)</p>}
+      {p.delivery_address && <p className="mt-1 text-xs text-stone-500">📍 {p.delivery_address}{p.recipient ? ` — for ${p.recipient.name}, ${p.recipient.phone}` : ""}</p>}
       {p.warnings.map((w) => <p key={w.code} className="mt-1 rounded bg-amber-100 px-2 py-1 text-xs text-amber-800">⚠️ {w.message}</p>)}
       <div className="mt-3 flex gap-2">
         <button disabled={disabled} onClick={() => onSend("yes")} className="flex-1 rounded-lg bg-brand py-1.5 font-semibold text-white hover:bg-brand-dark disabled:opacity-50">Confirm</button>

@@ -8,6 +8,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+try:  # trust the OS certificate store (corporate TLS-inspecting proxies); harmless elsewhere
+    import truststore
+    truststore.inject_into_ssl()
+except ImportError:
+    pass
+
 from .config import get_settings
 from .db import ensure_indexes, get_db
 from .errors import ServiceError

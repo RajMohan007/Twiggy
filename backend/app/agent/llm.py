@@ -56,12 +56,15 @@ async def stream_chat(messages: list[dict[str, Any]], tools: list[dict[str, Any]
                         for tc in delta.get("tool_calls") or []:
                             c = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "arguments": ""})
                             c["id"] = tc.get("id") or c["id"]
+                            if tc.get("extra_content"):  # Gemini 3 thought signatures must be echoed back with the tool call
+                                c["extra"] = tc["extra_content"]
                             f = tc.get("function") or {}
                             c["name"] += f.get("name") or ""
                             c["arguments"] += f.get("arguments") or ""
                 break
     out.tool_calls = [{"id": c["id"] or f"call_{i}", "type": "function",
-                       "function": {"name": c["name"], "arguments": c["arguments"] or "{}"}} for i, c in sorted(calls.items())]
+                       "function": {"name": c["name"], "arguments": c["arguments"] or "{}"},
+                       **({"extra_content": c["extra"]} if c.get("extra") else {})} for i, c in sorted(calls.items())]
     if not out.prompt_tokens:
         out.prompt_tokens = sum(len(json.dumps(m)) for m in messages) // 4
         out.completion_tokens = (len(out.content) + sum(len(c["function"]["arguments"]) for c in out.tool_calls)) // 4

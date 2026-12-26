@@ -1,4 +1,4 @@
-import type { Profile } from "./types";
+import type { Profile } from "../types";
 
 export const API = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8000";
 const KEY = "twiggy_token";

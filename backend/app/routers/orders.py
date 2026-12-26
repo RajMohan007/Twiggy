@@ -20,7 +20,7 @@ async def preview(body: PreviewIn | None = None, user: dict[str, Any] = Depends(
 
 @router.post("", status_code=201)
 async def place(body: PlaceIn, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
-    return await order_service.place(get_db(), user, body.confirmation_id, body.high_value_ack)
+    return await order_service.place(get_db(), user, body.confirmation_id, body.high_value_ack, body.budget_ack)
 
 
 @router.get("")

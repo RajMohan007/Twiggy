@@ -96,6 +96,43 @@ async def test_budget_warning_not_error(db, make_user, find_dish):
     assert not (await order_service.preview(db, u2))["warnings"]
 
 
+async def test_over_budget_needs_budget_ack_in_code(db, make_user, find_dish):
+    u = await make_user(budget=100)
+    d = await find_dish(price={"$gt": 150})
+    await cart_service.add_item(db, u, d["id"])
+    p = await order_service.preview(db, u)
+    assert p["requires_budget_ack"] and not p["requires_high_value_ack"]
+    e = await err(order_service.place(db, u, p["confirmation_id"]))
+    assert e.code == "BUDGET_ACK_REQUIRED" and e.to_dict()["over_by"] == p["total"] - 100
+    # high_value_ack only stands in for budget_ack when the total really is above the high-value line
+    assert (await err(order_service.place(db, u, p["confirmation_id"], high_value_ack=True))).code == "BUDGET_ACK_REQUIRED"
+    r = await order_service.place(db, u, p["confirmation_id"], budget_ack=True)  # refusals did not burn the id
+    assert r["order"]["status"] == "PLACED"
+
+
+async def test_place_uses_the_budget_the_preview_used(db, make_user, find_dish):
+    u = await make_user(budget=100)
+    d = await find_dish(price={"$gt": 150})
+    await cart_service.add_item(db, u, d["id"])
+    p = await order_service.preview(db, u, budget=5000)  # user stated a bigger budget for this order
+    assert not p["requires_budget_ack"]
+    assert (await order_service.place(db, u, p["confirmation_id"]))["order"]["status"] == "PLACED"
+
+
+async def test_dish_from_another_city_is_refused(db, make_user, find_dish):
+    u = await make_user(city="Bengaluru")
+    d = await find_dish(city="Mumbai")
+    e = await err(cart_service.add_item(db, u, d["id"]))
+    assert e.code == "OUT_OF_DELIVERY_AREA" and not (await cart_service.view(db, u))["items"]
+
+
+async def test_address_change_after_carting_blocks_preview(db, make_user, find_dish):
+    u = await make_user(city="Bengaluru")
+    await cart_service.add_item(db, u, (await find_dish(city="Bengaluru"))["id"])
+    u["address"] = {**u["address"], "city": "Mumbai"}
+    assert (await err(order_service.preview(db, u))).code == "OUT_OF_DELIVERY_AREA"
+
+
 async def test_high_value_requires_ack(db, make_user, find_dish):
     u = await make_user(budget=500)
     d = await find_dish(price={"$gt": 250})
@@ -188,11 +225,10 @@ async def test_cross_user_isolation(db, make_user, find_dish):
 async def test_one_restaurant_per_cart(db, make_user, find_dish):
     u = await make_user()
     d1 = await find_dish()
-    d2 = await db.dishes.find_one({"restaurant_id": {"$ne": d1["restaurant_id"]}, "veg_type": {"$in": ["veg", "egg", "nonveg"]}})
-    rest2 = await db.restaurants.find_one({"_id": d2["restaurant_id"]})
-    if rest2["is_open"]:
-        await cart_service.add_item(db, u, d1["id"])
-        assert (await err(cart_service.add_item(db, u, d2["id"]))).code == "CART_RESTAURANT_CONFLICT"
+    others = [r["id"] for r in await db.restaurants.find({"city": "Bengaluru", "is_open": True, "id": {"$ne": d1["restaurant_id"]}}).to_list(None)]
+    d2 = await db.dishes.find_one({"restaurant_id": {"$in": others}})  # same city, open, different restaurant
+    await cart_service.add_item(db, u, d1["id"])
+    assert (await err(cart_service.add_item(db, u, d2["id"]))).code == "CART_RESTAURANT_CONFLICT"
 
 
 async def test_injected_description_cannot_act(db, make_user):
@@ -215,3 +251,12 @@ async def test_duplicate_and_rate_limit(db, make_user, find_dish):
     await cart_service.add_item(db, u, d["id"])
     p2 = await order_service.preview(db, u)
     assert (await err(order_service.place(db, u, p2["confirmation_id"]))).code == "DUPLICATE_ORDER"
+
+
+def test_custom_allergen_blocks_by_dish_name():
+    from app.services.guardrails import Constraints, clean_custom_allergens
+    assert clean_custom_allergens(["  Mushroom ", "mushroom", "Kiwi!"]) == ["mushroom", "kiwi"]
+    c = Constraints(custom={"mushroom"})
+    assert c.reasons({"name": "Mushroom Biryani", "veg_type": "veg", "allergens": []})
+    assert c.reasons({"name": "Chicken Mushrooms Masala", "veg_type": "nonveg", "allergens": []})
+    assert not c.reasons({"name": "Paneer Tikka", "veg_type": "veg", "allergens": []})

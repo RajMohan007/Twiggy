@@ -38,7 +38,7 @@ class Settings(BaseSettings):
 
     # Simulator: seconds per lifecycle step, divided by sim_speed.
     sim_speed: float = 1.0
-    sim_step_seconds: str = "20,45,60,60"  # PLACED->ACCEPTED->PREPARING->OUT_FOR_DELIVERY->DELIVERED
+    sim_step_seconds: str = "6,10,12,15"  # PLACED->ACCEPTED->PREPARING->OUT_FOR_DELIVERY->DELIVERED
 
     # LLM (any OpenAI-compatible endpoint). Examples in .env.example.
     llm_base_url: str = "https://api.groq.com/openai/v1"

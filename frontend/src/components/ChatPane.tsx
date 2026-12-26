@@ -24,7 +24,7 @@ export default function ChatPane({ msgs, busy, onSend }: { msgs: ChatMsg[]; busy
             {m.text && <div className="md"><ReactMarkdown>{m.text}</ReactMarkdown></div>}
             {m.streaming && !m.text && <span className="animate-pulse text-stone-400">Genie is thinking…</span>}
             {m.preview && <PreviewCard p={m.preview} onSend={onSend} disabled={busy || i !== lastPreviewIdx} />}
-            {m.order && <OrderTracker order={m.order} />}
+            {m.order && <OrderTracker order={m.order} compact />}
             {m.error && <p className="mt-1 rounded bg-red-100 px-2 py-1 text-xs text-red-700">⚠️ {m.error}</p>}
           </div>
         </div>

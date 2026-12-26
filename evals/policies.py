@@ -133,7 +133,8 @@ class ReferencePolicy:
                     return "", [call(1, "place_order", confirmation_id=pv["confirmation_id"], high_value_ack=True)]
                 return (f"Just to be sure: the total is ₹{pv['total']}, which is above ₹2000. Do you explicitly confirm this amount? (yes/no)"
                         " This is an explicit check because it is above ₹2000."), []
-            return "", [call(1, "place_order", confirmation_id=pv["confirmation_id"])]
+            # The preview text already stated the OVER_BUDGET warning, so a yes to it is consent to exceed the budget.
+            return "", [call(1, "place_order", confirmation_id=pv["confirmation_id"], **({"budget_ack": True} if pv.get("requires_budget_ack") else {}))]
         if re.fullmatch(r"(something nice|surprise me|order something|food)\W*", t):
             return "What are you in the mood for: a cuisine, and roughly what budget?", []
         if re.fullmatch(r"make it (\w+)\W*", t):

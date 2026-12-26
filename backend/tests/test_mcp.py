@@ -56,7 +56,7 @@ async def test_tools_listed_with_schemas(server):
 
 
 async def test_full_flow(server):
-    async with Session(server, await mint(server, diet="veg", allergens=["peanut"], budget=600)) as m:
+    async with Session(server, await mint(server, diet="veg", allergens=["peanut"], budget=100)) as m:
         r = await m.call("search_restaurants", query="dosa", extra_exclude_allergens=["peanuts"])
         assert r["ok"] and r["restaurants"]
         dish = r["restaurants"][0]["matching_dishes"][0]
@@ -70,9 +70,12 @@ async def test_full_flow(server):
         assert not bad["ok"] and bad["error_code"] == "CONFIRMATION_INVALID"
         p = await m.call("preview_order")
         assert p["ok"] and p["confirmation_id"].startswith("cnf_") and p["expires_at"]
-        o = await m.call("place_order", confirmation_id=p["confirmation_id"])
+        assert p["requires_budget_ack"]  # always over a ₹100 budget: a raw MCP client must acknowledge it explicitly
+        over = await m.call("place_order", confirmation_id=p["confirmation_id"])
+        assert not over["ok"] and over["error_code"] == "BUDGET_ACK_REQUIRED" and over["details"]["over_by"] == p["total"] - 100
+        o = await m.call("place_order", confirmation_id=p["confirmation_id"], budget_ack=True)
         assert o["ok"] and o["order"]["status"] == "PLACED"
-        again = await m.call("place_order", confirmation_id=p["confirmation_id"])
+        again = await m.call("place_order", confirmation_id=p["confirmation_id"], budget_ack=True)
         assert again["error_code"] == "ALREADY_USED"
         await asyncio.sleep(1.5)  # SIM_SPEED=1000 in tests
         t = await m.call("track_order", order_id=o["order"]["id"])

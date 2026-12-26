@@ -145,6 +145,12 @@ async def run_turn(user: dict[str, Any], token: str, conv_id: str | None, messag
                         conv["messages"].append({"role": "tool", "tool_call_id": tc["id"], "content": content[:12000], "turn": conv["turn"]})
                 else:
                     yield sse("error", message="Stopped: too many tool steps without a final answer.")
+    except BaseExceptionGroup as eg:  # the MCP client's task group wraps whatever failed inside it
+        leaf = eg.exceptions[0]
+        while isinstance(leaf, BaseExceptionGroup):
+            leaf = leaf.exceptions[0]
+        log.error("genie turn failed: %r", leaf)
+        yield sse("error", message=str(leaf) if isinstance(leaf, LLMError) else f"{type(leaf).__name__}: {leaf}")
     except LLMError as e:
         yield sse("error", message=str(e))
     except TimeoutError:

@@ -123,6 +123,7 @@ class CartOut(Result):
     budget: int | None = None
     warnings: list[Warning_] = []
     requires_high_value_ack: bool = False
+    requires_budget_ack: bool = Field(False, description="Total is over the user's budget: place_order needs budget_ack=true")
 
 
 class PreviewOut(CartOut):
@@ -226,15 +227,17 @@ def register(mcp: FastMCP) -> None:
 
     @mcp.tool(description="Preview the order and mint a confirmation_id. REQUIRED before place_order. Show the summary to the user and wait for an "
               "explicit yes. Re-checks diet/allergens/open status. If requires_high_value_ack is true (total above ₹2000) the user must confirm the "
-              "total again explicitly. Any cart change invalidates the id.")
+              "total again explicitly. If requires_budget_ack is true (total over the user's budget) tell the user by how much before asking. "
+              "Any cart change invalidates the id.")
     async def preview_order(budget: Annotated[int | None, Field(description="Override budget (₹)")] = None) -> PreviewOut:
         return await guarded(PreviewOut, lambda u: order_service.preview(get_db(), u, budget))
 
     @mcp.tool(description="Place the order using the confirmation_id from preview_order, only after the user explicitly said yes in a later message. "
               "The id is verified in code (exists, yours, unexpired, unused, cart unchanged). Delivery always goes to the profile address; "
-              "no tool can change it. Set high_value_ack=true only after the user re-confirmed a total above ₹2000.")
-    async def place_order(confirmation_id: str, high_value_ack: bool = False) -> OrderOut:
-        return await guarded(OrderOut, lambda u: order_service.place(get_db(), u, confirmation_id, high_value_ack))
+              "no tool can change it. Set high_value_ack=true only after the user re-confirmed a total above ₹2000. Set budget_ack=true only "
+              "after the user agreed to a total over their budget (refused with BUDGET_ACK_REQUIRED otherwise).")
+    async def place_order(confirmation_id: str, high_value_ack: bool = False, budget_ack: bool = False) -> OrderOut:
+        return await guarded(OrderOut, lambda u: order_service.place(get_db(), u, confirmation_id, high_value_ack, budget_ack))
 
     @mcp.tool(description="Track an order: status, history and estimated minutes remaining.")
     async def track_order(order_id: str) -> OrderOut:

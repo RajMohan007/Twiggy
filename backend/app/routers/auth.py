@@ -13,10 +13,11 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
 async def create_user(email: str, password: str, name: str, address: dict[str, Any], diet: str,
-                      allergens: list[str], budget: int) -> dict[str, Any]:
+                      allergens: list[str], budget: int, phone: str | None = None,
+                      onboarded: bool = True) -> dict[str, Any]:
     keys = sorted(require_known_allergens(allergens))
     doc = {"_id": "usr_" + secrets.token_hex(8), "email": email.lower(), "password_hash": hash_password(password), "name": name,
-           "address": address, "diet": diet, "allergens": keys, "default_budget": budget, "created_at": now()}
+           "address": address, "diet": diet, "allergens": keys, "default_budget": budget, "phone": phone, "onboarded": onboarded, "created_at": now()}
     await get_db().users.insert_one(doc)
     return doc
 
@@ -25,7 +26,8 @@ async def create_user(email: str, password: str, name: str, address: dict[str, A
 async def signup(body: SignupIn) -> dict[str, Any]:
     if await get_db().users.find_one({"email": body.email.lower()}):
         raise HTTPException(409, "Email already registered")
-    u = await create_user(body.email, body.password, body.name, body.address.model_dump(), body.diet, body.allergens, body.default_budget)
+    u = await create_user(body.email, body.password, body.name, body.address.model_dump(), body.diet, body.allergens, body.default_budget,
+                          body.phone, onboarded=False)
     return {"token": create_token(u["_id"]), "user_id": u["_id"]}
 
 

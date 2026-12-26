@@ -24,6 +24,14 @@ async def _save(db: Any, cart: dict[str, Any]) -> None:
     await confirmation.invalidate_for_user(db, cart["user_id"])
 
 
+def check_delivery_city(user: dict[str, Any], rest: dict[str, Any]) -> None:
+    """Restaurants deliver only within their own city: a dish id from another city is refused, not silently accepted."""
+    ucity = (user.get("address") or {}).get("city") or ""
+    if rest["city"].lower() != ucity.lower():
+        raise ServiceError("OUT_OF_DELIVERY_AREA", f"{rest['name']} is in {rest['city']} and cannot deliver to {ucity or 'your address'}. "
+                           "Search restaurants in the user's city instead.", status=409, restaurant_city=rest["city"], user_city=ucity)
+
+
 def session_constraints(user: dict[str, Any], cart: dict[str, Any]) -> Constraints:
     return build_constraints(user, session=cart.get("session"))
 
@@ -35,7 +43,7 @@ async def view(db: Any, user: dict[str, Any], budget: int | None = None) -> dict
     c = session_constraints(user, cart)
     budget = budget or user.get("default_budget") or s.default_budget
     out: dict[str, Any] = {"ok": True, "restaurant": None, "items": [], "subtotal": 0, "delivery_fee": 0, "total": 0,
-                           "eta_minutes": None, "warnings": [], "requires_high_value_ack": False, "cart_hash": None,
+                           "eta_minutes": None, "warnings": [], "requires_high_value_ack": False, "requires_budget_ack": False, "cart_hash": None,
                            "session_constraints": {"allergens": sorted(c.allergens), "diets": c.diets}, "budget": budget}
     if not cart["items"]:
         return out
@@ -54,10 +62,11 @@ async def view(db: Any, user: dict[str, Any], budget: int | None = None) -> dict
     km = haversine_km(ulat, ulng, r["lat"], r["lng"])
     subtotal = sum(ln["line_total"] for ln in lines)
     total = subtotal + s.delivery_fee
-    out.update(restaurant={"id": r["id"], "name": r["name"], "is_open": r["is_open"]}, items=lines, subtotal=subtotal,
+    out.update(restaurant={"id": r["id"], "name": r["name"], "is_open": r["is_open"], "city": r["city"]}, items=lines, subtotal=subtotal,
                delivery_fee=s.delivery_fee, total=total, eta_minutes=eta_minutes(max(ln["prep_minutes"] for ln in lines), km),
                requires_high_value_ack=total > s.high_value_threshold, cart_hash=confirmation.cart_hash(r["id"], lines))
     bs = budget_status(total, budget)
+    out["requires_budget_ack"] = bs["over_budget"]
     if bs["over_budget"]:
         out["warnings"].append({"code": "OVER_BUDGET", "message": f"Total ₹{total} is ₹{bs['over_by']} over the budget of ₹{budget}."})
     if out["requires_high_value_ack"]:
@@ -101,6 +110,7 @@ async def add_item(db: Any, user: dict[str, Any], dish_id: str, quantity: int = 
     if not dish:
         raise ServiceError("UNKNOWN_DISH", f"No dish with id {dish_id}. Use ids returned by search_restaurants/get_menu.", status=404)
     rest = await db.restaurants.find_one({"_id": dish["restaurant_id"]})
+    check_delivery_city(user, rest)
     if not rest["is_open"]:
         raise ServiceError("RESTAURANT_CLOSED", f"{rest['name']} is closed right now and cannot take orders.", status=409)
     reasons = c.reasons(dish)

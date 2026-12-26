@@ -1,0 +1,12 @@
+[project]
+name = "twiggy-genie-api"
+version = "1.0.0"
+description = "Twiggy Genie commerce API, MCP server and agent"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

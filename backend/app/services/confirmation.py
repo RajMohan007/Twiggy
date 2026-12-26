@@ -18,10 +18,11 @@ def cart_hash(restaurant_id: str | None, lines: list[dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps(canon).encode()).hexdigest()
 
 
-async def issue(db: Any, user_id: str, chash: str, total: int, requires_ack: bool) -> dict[str, Any]:
+async def issue(db: Any, user_id: str, chash: str, total: int, requires_ack: bool, budget: int | None = None,
+                requires_budget_ack: bool = False) -> dict[str, Any]:
     await invalidate_for_user(db, user_id, "SUPERSEDED")
     doc = {"_id": "cnf_" + secrets.token_urlsafe(18), "user_id": user_id, "cart_hash": chash, "total": total,
-           "requires_high_value_ack": requires_ack, "used": False, "invalidated": None,
+           "requires_high_value_ack": requires_ack, "budget": budget, "requires_budget_ack": requires_budget_ack, "used": False, "invalidated": None,
            "created_at": now(), "expires_at": now() + timedelta(seconds=get_settings().confirmation_ttl_seconds)}
     await db.confirmations.insert_one(doc)
     return doc

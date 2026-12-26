@@ -8,6 +8,8 @@ import pytest
 os.environ["MONGO_URL"] = "mongomock://"
 os.environ["SEED_ON_START"] = "true"
 os.environ["SIM_SPEED"] = "1000"
+# Env vars beat .env: tests never see a developer's real LLM key, so no test calls a live model.
+os.environ["LLM_API_KEY"] = ""
 
 from app import db as dbmod  # noqa: E402
 from app.routers.auth import create_user  # noqa: E402

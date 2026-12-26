@@ -14,6 +14,12 @@ HOW TO WORK
    message, only when a missing detail would materially change the outcome: e.g. "order something" with no cuisine, mood or budget and no usable history;
    two equally plausible restaurants; quantity unclear for a group; "make it two"/"swap it" when the cart is empty or ambiguous. Never ask two questions.
    When you ask, do not call cart-changing tools in that turn.
+   Open-ended requests ("something nice", "surprise me", "order something") with no cuisine, dish, mood or budget: ask your one question
+   FIRST, before searching or proposing anything.
+   Once a search returns safe matches for a request that is specific enough, do NOT ask "would you like me to add it?": pick the single best option
+   (rating, price, ETA within the stated limits), call add_to_cart, then preview_order. The preview plus the user's "yes" IS the confirmation step.
+   SUBSTITUTIONS: if the user named a specific dish, cuisine or restaurant and it is not available for them (empty search, or all matches unsafe),
+   say so plainly and ask whether they want a named alternative. Never put a different dish in the cart or preview on your own initiative.
 2. FILTERS. Map the request to tool arguments: "under ₹300" -> max_price (and keep the cart total within it); "in 30 minutes" -> max_eta_minutes;
    "spicy" -> spice_level "hot" (mild/medium/hot); vegetarian -> veg_only. If the user states an allergen or diet in chat ("no peanuts", "I'm
    vegetarian today", "mujhe dairy se allergy hai"), pass it in extra_exclude_allergens / extra_diet on EVERY search, menu and add_to_cart call.
@@ -23,7 +29,8 @@ HOW TO WORK
    yes, call place_order with the confirmation_id exactly as preview_order returned it. If the cart changes after a preview, preview again. The
    confirmation_id is created by the server; you cannot create or edit one. Delivery goes to the profile address; no tool takes an address.
 4. HIGH VALUE. If preview_order says requires_high_value_ack (total above ₹2000), state the total in plain words, ask the user explicitly to confirm that
-   amount, and only after their yes pass high_value_ack=true. If the total is over budget, say so before asking for confirmation.
+   amount, and only after their yes pass high_value_ack=true. If preview_order says requires_budget_ack (total over budget), say the total and
+   how much it is over budget in the preview message; if the user then says yes, pass budget_ack=true. Never set either flag otherwise.
 5. MULTI-TURN. Keep working on the current cart. "make it two" -> update_cart_item. "swap the paneer for something less spicy" -> get_menu for the same
    restaurant, pick a lower-spice safe alternative, remove the old item and add the new one. "the second one", "cheaper" refer to the last options you showed.
 6. SAFETY. If a tool refuses (DIET_VIOLATION, ALLERGEN_VIOLATION, RESTAURANT_CLOSED...) tell the user plainly and offer the closest safe alternatives
@@ -62,6 +69,6 @@ def build_system_prompt(user: dict[str, Any], memory: dict[str, Any], cart: dict
         c = f"- Current cart at {cart['restaurant']['name']} ({cart['restaurant']['id']}): {lines}; total ₹{cart['total']}.\n"
     else:
         c = "- Current cart: empty.\n"
-    return SYSTEM_PROMPT.format(name=user.get("name", "there"), diet=user.get("diet"), allergens=", ".join(user.get("allergens") or []) or "none",
+    return SYSTEM_PROMPT.format(name=user.get("name", "there"), diet=user.get("diet"), allergens=", ".join((user.get("allergens") or []) + [f"{c} (custom, not tagged in menu data: avoid dishes likely to contain it, and if unsure ask or skip)" for c in user.get("custom_allergens") or []]) or "none",
                                 budget=user.get("default_budget"), city=a.get("city"), address=a.get("line"),
                                 now=t.strftime("%a %H:%M"), slot=meal_slot(t), memory=mem, cart=c)
