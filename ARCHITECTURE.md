@@ -2,6 +2,27 @@
 
 ## Components and data flow
 
+```mermaid
+flowchart LR
+  subgraph Clients
+    CD[Claude Desktop / Cursor / Inspector]
+    WEB[Genie web app]
+  end
+  CD -- "Bearer JWT, Streamable HTTP" --> MCP
+  WEB -- "REST + SSE" --> API
+  subgraph Backend [FastAPI app]
+    API[REST routers] --> SVC
+    GEN[Genie agent loop] -- "MCP client, user's own token" --> MCP[/mcp  FastMCP/]
+    API --> GEN
+    MCP --> SVC[Service layer: guardrails, search, cart, confirmation, orders]
+    SIM[Order simulator] --> DB
+  end
+  SVC --> DB[(MongoDB)]
+  GEN -- "OpenAI-compatible tool calling" --> LLM[(LLM provider)]
+```
+
+Request path in more detail:
+
 ```
  Claude Desktop / Cursor / Inspector ──Bearer JWT──┐
                                                    ▼

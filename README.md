@@ -18,6 +18,15 @@ Food delivery in 6 cities (Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai) t
 | **Test token** | `POST https://twiggy-y81v.onrender.com/api/eval/token` (see [Get a test token](#get-a-test-token)) |
 | **Commerce API** | https://twiggy-y81v.onrender.com (health: [`/healthz`](https://twiggy-y81v.onrender.com/healthz)) |
 
+### Test logins
+
+| Use | How |
+|---|---|
+| **Web app (Genie)** | Log in at https://twiggy-nine-eta.vercel.app with **`user@example.com` / `121212`** (a demo account on the live database). Or sign up with any email: an account takes a few seconds and starts on the profile step. |
+| **MCP clients and API** | No password needed: `POST /api/eval/token` creates a fresh user with the profile you pass and returns a bearer token. See [Get a test token](#get-a-test-token). |
+
+The demo account is shared, so its cart and orders may contain other reviewers' activity. For a clean slate, sign up or use a fresh eval token.
+
 Hosting: frontend on Vercel, API + MCP server on Render (Docker, Singapore), database on MongoDB Atlas (Mumbai). On Render's free tier the backend sleeps after about 15 idle minutes, and the first request after that can take up to a minute while it wakes.
 
 ```mermaid
@@ -245,6 +254,45 @@ How the [live deployment](#live) was set up. Backend on Render (Docker), fronten
 5. MCP URL to hand out: `https://twiggy-y81v.onrender.com/mcp`; tokens from `POST https://twiggy-y81v.onrender.com/api/eval/token`.
 
 The live database is separate from a local one: each seeds its own 120 restaurants and 3,000 dishes on first start, and accounts don't carry over.
+
+## Feature status
+
+✅ done and verified · 🟡 done with a known gap · ❌ not built
+
+| Area | Feature | Status | Notes |
+|---|---|---|---|
+| Auth and data | Sign up, login (bcrypt + JWT), profile with address, diet, allergens, budget | ✅ | Seeded 120 restaurants / 3,000 dishes, ids kept exactly as given |
+| Commerce API | Restaurants, menus, cart, preview, orders, order history | ✅ | Consistent error shape; `/healthz` |
+| Commerce API | Order-status simulator with live updates in the chat | ✅ | Timings are fixed per step, not driven by distance |
+| MCP server | 8 tools over Streamable HTTP at `/mcp`, per-request bearer auth | ✅ | Tested over real HTTP in the pytest suite |
+| Guardrails | Diet, allergens, closed restaurant, delivery city, budget ack, ₹2,000 high-value ack | ✅ | Enforced in the service layer, so MCP clients and Genie get the same rules |
+| Guardrails | Single-use confirmation id (preview, then "yes", then place) | ✅ | See [ARCHITECTURE.md](ARCHITECTURE.md#the-confirmation-id-why-it-lives-in-code) |
+| Guardrails | Prompt-injection defence for restaurant and dish text | ✅ | Sanitised at ingest; all 8 injected restaurants flagged |
+| Genie | Streaming chat, tool-call trace, live cart, preview card, order tracker | ✅ | |
+| Genie | Agent loads its tools from the MCP server with the user's own token | ✅ | |
+| Genie | Act-vs-ask: at most one clarifying question | 🟡 | Prompt-level judgment, not a code gate; 43% clarifying rate in the latest eval |
+| Genie | Voice input and spoken replies | 🟡 | Browser Web Speech API, so it depends on browser support (works best in Chrome) |
+| Evals | 47-task harness graded from raw DB state; real LLM 41/47 | ✅ | See [Eval results](#eval-results) for the 6 failures |
+| Engineering | 62 backend tests, GitHub Actions CI, Dockerfiles, Makefile | 🟡 | No automated frontend browser tests; `docker compose` not run end to end |
+| Deploy | Vercel + Render + MongoDB Atlas | 🟡 | Free tier: the backend sleeps when idle, so the first request can take about a minute |
+| Bonus | Hinglish understanding, reply in the user's language | ✅ | Language chosen in code (`reply_language()`) |
+| Bonus | Time-of-day suggestions (IST meal slots) | ✅ | In the system prompt context |
+| Bonus | Group orders via a shared cart link | ❌ | Not built |
+
+## AI usage log
+
+I built this with AI help and have reviewed the code it produced. Here is how AI was used, in order:
+
+| When | Tool | What it did | What I did |
+|---|---|---|---|
+| Planning, 24 Dec | Claude (chat) | Helped turn the hackathon brief into one detailed build prompt: phases, fixed stack, guardrail rules, definition of done | Decided the design (guardrails in code, confirmation id in code, agent using the same MCP tools) and reviewed the prompt. It is kept as [docs/BUILD_PROMPT.md](docs/BUILD_PROMPT.md). |
+| Build, 24 Dec | Claude Code | Built Phases 1 to 8 from that prompt, one commit per phase (`Phase 1` … `Phase 8` in the git log): seed and sanitizer, API and guardrails, MCP server, agent, frontend, evals, Docker/CI/docs | Ran and checked each phase, the tests and the MCP flow in Inspector |
+| Features, 26–27 Dec | Claude Code | Order tracking in the chat, voice input/output, status-bar layout | Specified the changes and tested them on the live site |
+| Deploy, 27 Dec | Claude Code | Render/Vercel/Atlas setup steps, `render.yaml`, README deploy section | Created the services, set the environment variables, verified the live URLs |
+| Evals and fixes, 27 Dec | Claude Code | Ran the real-LLM evals, analysed the failures, moved reply-language selection into code, fixed the grader | Read each failure (see [Eval results](#eval-results)) and decided which fixes counted |
+| Genie at runtime | Gemini 3.5 Flash-Lite | The model behind the Genie chat agent, called through an OpenAI-compatible endpoint | Chose the provider; every safety rule is enforced in code, not in the model |
+
+**What AI did not decide:** the safety-critical rules (diet, allergens, budget, confirmation, injection) are enforced in deterministic code that the 62 tests and the adversarial eval check, so model behaviour can't bypass them. Eval numbers come from raw database state, not from the agent's own claims.
 
 ## Limitations
 
