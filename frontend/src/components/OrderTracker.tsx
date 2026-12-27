@@ -125,14 +125,18 @@ export default function OrderTracker({ order: initial, onClose, compact = false 
         )}
 
         {!cancelled && !delivered && (
-          <ol className="mt-3 flex items-start">
-            {STEPS.map((s, i) => (
-              <li key={s} className="relative flex flex-1 flex-col items-center text-center">
-                {i > 0 && <span className={`absolute right-1/2 top-2.5 z-0 h-0.5 w-full -translate-y-1/2 ${i <= idx ? "bg-green-500" : "bg-stone-200"}`} />}
-                <span className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full text-[10px] text-white ${i <= idx ? "bg-green-500" : "bg-stone-300"} ${i === idx && !delivered ? "ring-4 ring-green-200" : ""}`}>{i <= idx ? "✓" : ""}</span>
-                <span className={`mt-1 whitespace-nowrap text-[10px] leading-tight ${i <= idx ? "font-semibold text-stone-700" : "text-stone-400"}`}>{SHORT[i]}</span>
-              </li>
-            ))}
+          <ol className="mt-4">
+            {STEPS.map((s, i) => {
+              const last = i === STEPS.length - 1;
+              return (
+                <li key={s} className="relative flex gap-3 pb-3 last:pb-0">
+                  {/* vertical connector from this dot down to the next one */}
+                  {!last && <span aria-hidden className={`absolute left-2.5 top-5 h-full w-0.5 -translate-x-1/2 ${i < idx ? "bg-green-500" : "bg-stone-200"}`} />}
+                  <span className={`relative z-10 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] text-white ${i <= idx ? "bg-green-500" : "bg-stone-300"} ${i === idx ? "ring-4 ring-green-200" : ""}`}>{i <= idx ? "✓" : ""}</span>
+                  <p className={`pt-0.5 text-xs leading-tight ${i === idx ? "font-bold text-stone-800" : i < idx ? "font-semibold text-stone-700" : "text-stone-400"}`}>{SHORT[i]}</p>
+                </li>
+              );
+            })}
           </ol>
         )}
       </div>
