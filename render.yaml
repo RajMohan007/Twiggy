@@ -1,15 +1,18 @@
-# Render blueprint for the backend (UNTESTED here: no Render account / Docker in the build sandbox).
+# Render blueprint for the backend. The live service (https://twiggy-y81v.onrender.com) runs with these settings.
 services:
   - type: web
     name: twiggy-genie-api
     runtime: docker
+    region: singapore                            # closest Render region to India
     dockerfilePath: ./backend/Dockerfile
-    dockerContext: .
+    dockerContext: .                             # repo root: the image copies backend/ and data/
     healthCheckPath: /healthz
     envVars:
-      - { key: MONGO_URL, sync: false }          # MongoDB Atlas connection string
+      - { key: MONGO_URL, sync: false }          # MongoDB Atlas connection string (required; unset = in-memory DB wiped on restart)
+      - { key: MONGO_DB, value: twiggy }
       - { key: JWT_SECRET, generateValue: true }
       - { key: LLM_API_KEY, sync: false }
       - { key: LLM_BASE_URL, value: "https://generativelanguage.googleapis.com/v1beta/openai" }
-      - { key: LLM_MODEL, value: "gemini-2.0-flash" }
-      - { key: CORS_ORIGINS, sync: false }       # your Vercel URL
+      - { key: LLM_MODEL, value: "gemini-3.5-flash-lite" }   # the model used for the real-LLM eval run
+      - { key: CORS_ORIGINS, sync: false }       # exact Vercel origin, no trailing slash, e.g. https://twiggy-nine-eta.vercel.app
+      - { key: SEED_ON_START, value: "true" }    # idempotent: seeds restaurants and dishes on first boot
