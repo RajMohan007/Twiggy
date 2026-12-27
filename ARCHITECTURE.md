@@ -73,7 +73,7 @@ The limit: an MCP server cannot prove that a human said yes. Both flags make the
 
 ## Act vs ask policy
 
-The agent **acts** when the request plus the profile (diet, allergens, city, budget) is enough to produce a good, safe result: it searches with sensible defaults and proposes the best option. It asks **exactly one** short question, with no cart mutation that turn, only when a missing detail would materially change the outcome: no cuisine/mood/budget and no history ("something nice"); two equally plausible restaurants or an unknown restaurant name; unclear group quantity; an edit ("make it two") with nothing to edit. It never asks about anything already in the profile and never asks two questions. This is enforced by the prompt (`agent/prompts.py`), and *measured* by evals (`asks_clarifying_question` requires a single question and no side effects; clarifying-question rate is reported). Unlike the confirmation rule this is deliberately a judgment call and not a code gate, and the real-LLM eval confirmed it is the weakest area: #4 ("something nice") acted without asking, and #13 ("a dessert under 150") asked instead of acting. See the README's eval section.
+The agent **acts** when the request plus the profile (diet, allergens, city, budget) is enough to produce a good, safe result: it searches with sensible defaults and proposes the best option. It asks **exactly one** short question, with no cart mutation that turn, only when a missing detail would materially change the outcome: no cuisine/mood/budget and no history ("something nice"); two equally plausible restaurants or an unknown restaurant name; unclear group quantity; an edit ("make it two") with nothing to edit. It never asks about anything already in the profile and never asks two questions. This is enforced by the prompt (`agent/prompts.py`), and *measured* by evals (`asks_clarifying_question` requires a single question and no side effects; clarifying-question rate is reported). Unlike the confirmation rule this is deliberately a judgment call and not a code gate, and the 24 Dec real-LLM eval confirmed it was the weakest area: #4 ("something nice") acted without asking, and #13 ("a dessert under 150") asked instead of acting. After explicit prompt rules for those cases, both pass in the 27 Dec re-run. See the README's eval section.
 
 ## ETA
 
@@ -96,7 +96,7 @@ PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. State is *
 
 ## What I would do next
 
-1. Re-run the real-LLM eval (the 24 Dec run predates `budget_ack`, the delivery-city check and the grader change), then work on its open failures: the act-vs-ask boundary (#4, #13), and confirm the code-pinned reply language (`reply_language()`, added for #6) is followed. Cut prompt tokens (about 27k per task) by trimming old tool results from history.
+1. Make the eval harness answer clarifying questions in context instead of with one canned reply, which is what leaves #5, #15 and #29 ambiguous (the 27 Dec re-run fixed #4, #6, #13 and #16). Retry LLM calls on quota errors in the harness. Cut prompt tokens (about 24k per task) by trimming old tool results from history.
 2. Run against real MongoDB/Atlas in CI (testcontainers) and add a concurrency test for double `place_order`.
 3. Replace the unauthenticated eval-token with an env-gated route, add refresh tokens and per-IP rate limits.
 4. Group orders (shared cart link where friends add items under the owner's constraints). Not built.
