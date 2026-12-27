@@ -109,7 +109,7 @@ async def run_turn(user: dict[str, Any], token: str, conv_id: str | None, messag
             async with mcp_client.connect(s.internal_mcp_url or f"http://127.0.0.1:{s.port}/mcp", token) as tb:
                 cart0 = await tb.call("view_cart", {})
                 yield sse("cart_update", cart=cart0)
-                system = build_system_prompt(user, await memory_svc.build_memory(db, user["_id"]), cart0)
+                system = build_system_prompt(user, await memory_svc.build_memory(db, user["_id"]), cart0, message=message)
                 for step in range(s.agent_max_steps):
                     metrics["steps"] += 1
                     msgs = [{"role": "system", "content": system}] + [{k: v for k, v in m.items() if k != "turn"}

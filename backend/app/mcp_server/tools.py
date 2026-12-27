@@ -99,6 +99,7 @@ class CartLine(BaseModel):
     line_total: int
     prep_minutes: int
     veg_type: str
+    spice_level: int | None = Field(None, description="0-5; use it to pick a less spicy swap")
     allergens: list[str]
 
 

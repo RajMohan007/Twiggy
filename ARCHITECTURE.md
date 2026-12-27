@@ -96,7 +96,7 @@ PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. State is *
 
 ## What I would do next
 
-1. Re-run the real-LLM eval (the 24 Dec run predates `budget_ack`, the delivery-city check and the grader change), then work on its open failures: the act-vs-ask boundary (#4, #13) and replying in the user's language (#6). Cut prompt tokens (about 27k per task) by trimming old tool results from history.
+1. Re-run the real-LLM eval (the 24 Dec run predates `budget_ack`, the delivery-city check and the grader change), then work on its open failures: the act-vs-ask boundary (#4, #13), and confirm the code-pinned reply language (`reply_language()`, added for #6) is followed. Cut prompt tokens (about 27k per task) by trimming old tool results from history.
 2. Run against real MongoDB/Atlas in CI (testcontainers) and add a concurrency test for double `place_order`.
 3. Replace the unauthenticated eval-token with an env-gated route, add refresh tokens and per-IP rate limits.
 4. Group orders (shared cart link where friends add items under the owner's constraints). Not built.

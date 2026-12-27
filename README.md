@@ -163,7 +163,7 @@ No tool takes a delivery address: it always comes from the authenticated profile
 ## Tests and evals
 
 ```bash
-make test                 # 53 backend tests (guardrails, budget/city rules, confirmation, ETA, search, simulator, REST isolation, real MCP over HTTP, agent gates)
+make test                 # 62 backend tests (guardrails, budget/city rules, reply language, confirmation, ETA, search, simulator, REST isolation, real MCP over HTTP, agent gates)
 make eval-reference       # scripted policy, no LLM key (see below), writes evals/results/reference/
 make eval-adversarial     # hostile scripted policy: guardrails must hold -> evals/results/adversarial/
 make eval                 # REAL LLM: start the API with LLM_API_KEY set, then run this
@@ -217,7 +217,7 @@ Honest caveats: the 40 intents are **8 templates repeated across cities**, so th
 
 **Failure: #6, "order from Spice House 7, whatever they recommend".** No restaurant has that name in Bengaluru, which makes it a trap: the agent has to say so rather than quietly order from "Spice House 64". The real LLM got the behaviour right, saying in effect "no restaurant called Spice House 7 here, would you like Chinese, North Indian...", but it said it in Hinglish ("Spice House 7 naam ka koi restaurant Bengaluru mein nahi mil raha hai"), and the grader only matched English phrases, so the task failed.
 
-**What I changed:** the grader now also accepts Hinglish phrasings ("nahi mil", "nahin mil", "nahi hai", "koi restaurant"), because Hinglish is a supported language and the grader shouldn't punish a correct answer in it. That is a grader fix, not a product fix, so I am not counting #6 as a pass until a re-run confirms it. The real product issue the case exposed is still open: the reply language should follow the user's message (English in, English out), and that rule currently lives only in the prompt.
+**What I changed:** the grader now also accepts Hinglish phrasings ("nahi mil", "nahin mil", "nahi hai", "koi restaurant"), because Hinglish is a supported language and the grader shouldn't punish a correct answer in it. That is a grader fix, not a product fix, so I am not counting #6 as a pass until a re-run confirms it. The case also exposed a real product issue: the reply language should follow the user's message (English in, English out). The live deployment did it again, answering the English "something nice" in Hinglish, so I moved the decision into code: `reply_language()` in `backend/app/agent/prompts.py` classifies the latest message (Devanagari → Hindi; common romanised-Hindi words → Hinglish; otherwise English; too short to tell, e.g. "yes" → keep the conversation's language), and the system prompt pins that language for the turn. It is unit-tested on the eval and live phrasings; a re-run will show whether the model follows it.
 
 **The product failures that matter more** are #4 (acted instead of asking) and #13 (asked instead of acting). Together they show the act-vs-ask boundary is the weakest part of the agent, and it is the one boundary that is a prompt-level judgment rather than a code gate. The current prompt (rule 1 in `backend/app/agent/prompts.py`) has explicit rules for exactly these cases: ask first on open-ended requests, never ask "would you like me to add it?" once a specific request has safe matches, and never substitute a different dish on the agent's own initiative. This run doesn't show that those rules work, so they stay listed as open until a re-run confirms them.
 

@@ -65,7 +65,8 @@ async def test_full_flow(server):
         assert menu["ok"] and menu["dishes"]
         c = await m.call("add_to_cart", dish_id=dish["id"], quantity=2)
         assert c["ok"] and c["total"] == dish["price"] * 2
-        assert (await m.call("view_cart"))["items"][0]["quantity"] == 2
+        line = (await m.call("view_cart"))["items"][0]
+        assert line["quantity"] == 2 and line["spice_level"] == dish["spice_level"]  # survives the MCP output schema
         bad = await m.call("place_order", confirmation_id="cnf_fake")
         assert not bad["ok"] and bad["error_code"] == "CONFIRMATION_INVALID"
         p = await m.call("preview_order")

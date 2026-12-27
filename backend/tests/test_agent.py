@@ -144,3 +144,25 @@ async def test_no_key_surfaces_error_event(server):
     tok = await mint(server)
     ev, _ = await chat(server, tok, "hi")
     assert [d for e, d in ev if e == "error"] and ev[-1][0] == "done"
+
+
+@pytest.mark.parametrize("text,lang", [
+    ("something nice", None),  # too short to tell: keep the conversation's language
+    ("order something spicy under 300 that arrives in 30 minutes", "english"),
+    ("I want a light jain lunch please", "english"),
+    ("ek paneer biryani chahiye", "hinglish"),
+    ("mujhe dairy se allergy hai", "hinglish"),
+    ("haan kar do", "hinglish"),
+    ("yes", None),
+    ("मुझे पनीर चाहिए", "hindi"),
+])
+def test_reply_language_follows_the_latest_message(text, lang):
+    from app.agent.prompts import reply_language
+    assert reply_language(text) == lang
+
+
+def test_system_prompt_pins_english_for_english_messages():
+    from app.agent.prompts import build_system_prompt
+    u = {"name": "A", "diet": "veg", "allergens": [], "default_budget": 500, "address": {"city": "Bengaluru", "line": "x"}}
+    p = build_system_prompt(u, {}, {"items": []}, message="order a spicy veg dinner under 300")
+    assert "REPLY LANGUAGE for this turn: English" in p
